@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -85,15 +84,17 @@ class CryptoApi {
             ))['data']
             as Map;
     final user = Map<String, dynamic>.from(data['user'] as Map);
-    if (user['role'] != 'patient')
+    if (user['role'] != 'patient') {
       throw const ApiException(
         'Use the web portal for provider accounts.',
         403,
       );
+    }
     final session = data['session'] as Map?;
     _token = session?['access_token'] as String?;
-    if (_token == null)
+    if (_token == null) {
       throw const ApiException('Sign-in did not return a session.', 401);
+    }
     patient = user;
   }
 

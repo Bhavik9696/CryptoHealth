@@ -1,5 +1,5 @@
-import 'dart:typed_data';
-
+// Keep the existing Material API compatible with Flutter 3.x releases.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
@@ -131,11 +131,13 @@ class _LoginPageState extends State<LoginPage> {
                             password.text,
                             name.text.trim(),
                           );
-                          if (mounted)
+                          if (mounted) {
                             setState(() {
                               creating = false;
-                              message = 'Account created. Confirm your email if required, then sign in.';
+                              message =
+                                  'Account created. Confirm your email if required, then sign in.';
                             });
+                          }
                         } else {
                           await widget.api.login(
                             email.text.trim(),
@@ -165,10 +167,12 @@ class _LoginPageState extends State<LoginPage> {
                     ? null
                     : () => run(() async {
                         await widget.api.reset(email.text.trim());
-                        if (mounted)
+                        if (mounted) {
                           setState(
-                            () => message = 'If registered, a reset email has been requested.',
+                            () => message =
+                                'If registered, a reset email has been requested.',
                           );
+                        }
                       }),
                 child: const Text('Forgot password?'),
               ),
@@ -205,23 +209,25 @@ class _PatientHomeState extends State<PatientHome> {
   }
 
   Future<void> refresh() async {
-    if (mounted)
+    if (mounted) {
       setState(() {
         busy = true;
         error = null;
       });
+    }
     try {
       final result = await Future.wait([
         api.reports(),
         api.shares(),
         api.audit(),
       ]);
-      if (mounted)
+      if (mounted) {
         setState(() {
           reports = result[0];
           shares = result[1];
           audit = result[2];
         });
+      }
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
       if (api.patient == null) widget.onLogout();
@@ -231,8 +237,9 @@ class _PatientHomeState extends State<PatientHome> {
   }
 
   void notify(String text) {
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    }
   }
 
   Future<void> perform(Future<void> Function() action) async {
