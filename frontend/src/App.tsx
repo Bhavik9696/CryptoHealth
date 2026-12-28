@@ -19,6 +19,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <AuthProvider>
+          <div role="status" className="bg-amber-100 text-amber-900 text-center px-4 py-2 text-sm font-semibold">Staging demonstration — synthetic records only. Do not enter real medical information.</div>
           <AppRoutes />
           <Toaster
             position="bottom-right"
