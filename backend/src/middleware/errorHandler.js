@@ -35,7 +35,7 @@ function errorHandler(err, req, res, next) {
   if (err.code === 'LIMIT_FILE_SIZE') {
     return sendError(res, {
       statusCode: 413,
-      message: 'File too large. Maximum size is 50MB.',
+      message: 'File too large. Maximum size is 20MB.',
     });
   }
 

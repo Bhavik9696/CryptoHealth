@@ -29,3 +29,8 @@ A patient can authorize a verified doctor for one report. The backend validates 
 - Live Supabase Auth, PostgreSQL RLS/migrations, Storage and native device execution have not been validated. Follow SETUP.md with a new synthetic-data project.
 
 - GitHub Actions: all three jobs (backend, frontend, Flutter) succeeded for code commit `af2bf05bd09e3ddbfbc00c504960edaf3a98d019`. [Workflow results](https://github.com/Bhavik9696/CryptoHealth/actions/runs/52293486039).
+
+## Deployment preparation (2026-12-28)
+- Backend: 10 Node tests passed, including production configuration rejection cases. Vercel-style build with synthetic HTTPS API origin passed.
+- Flutter analyze and all 3 existing tests passed after adding Android integration test dependencies; native emulator verification is a separate CI job.
+- Hosted isolated Supabase staging: schema bootstrap transaction succeeded; SQL verified 8 tables, RLS on all, direct anonymous and authenticated read/update denied, service-role privileges allowed, private medical-reports bucket (20 MiB cap). No real patient records used. Hosted API journey still requires credentials on Render.

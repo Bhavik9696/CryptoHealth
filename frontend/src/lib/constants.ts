@@ -3,7 +3,7 @@
  * All API requests go through the backend server.
  * Override with VITE_API_URL in .env if needed.
  */
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '')
 
 /**
  * API URL for general routes (mounted at /api on the backend).

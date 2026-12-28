@@ -2,6 +2,8 @@
 
 This repository contains one role-aware React web portal, an Express API, and a Flutter patient app. **Use synthetic records only** until a healthcare security and compliance review is complete.
 
+For hosted deployment, see [DEPLOYMENT.md](DEPLOYMENT.md).
+
 ## 1. Database and authentication
 
 Use a **new, isolated Supabase project** for the demonstration. No production database changes are required. In the SQL editor apply these files from `backend/supabase/migrations/` in this exact order:
@@ -12,8 +14,9 @@ Use a **new, isolated Supabase project** for the demonstration. No production da
 4. `004_patient_links.sql`
 5. `007_medical_reports_and_access_grants.sql`
 6. `008_api_boundary.sql`
+7. `009_storage_guard.sql`
 
-Do not apply every numbered file indiscriminately: 002_fix_table_permissions, 005, 006 and 20260906000001 describe older conflicting schema versions. Existing projects need a reviewed migration, not a reset. The last migration makes the application tables API-only and creates the private `medical-reports` bucket. Ensure the bucket has no public or authenticated object-read/write policies.
+Do not apply every numbered file indiscriminately: 002_fix_table_permissions, 005, 006 and 20260906000001 describe older conflicting schema versions. Existing projects need a reviewed migration, not a reset. The final two migrations make application tables API-only, create the private `medical-reports` bucket, and prevent direct client storage access. Ensure the bucket has no public or authenticated object-read/write policies.
 
 Copy `backend/.env.example` to `backend/.env`. Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (or anon key) and `SUPABASE_SECRET_KEY` (or service role key). Generate a 32-byte key once:
 

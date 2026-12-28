@@ -24,6 +24,7 @@ const { grantRouter, tokenRouter } = require('./routes/accessGrant.routes');
 const app = express();
 
 app.disable('x-powered-by');
+if (env.TRUST_PROXY_HOPS) app.set('trust proxy', env.TRUST_PROXY_HOPS);
 app.use(helmet());
 app.use(cors({
   origin: env.FRONTEND_URL,
@@ -37,8 +38,6 @@ app.use(morgan(':method :safe-path :status :response-time ms'));
 app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
-app.use(generalLimiter);
-
 app.get('/api/health', (_req, res) => {
   res.json({
     success: true,
@@ -48,6 +47,29 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+// Readiness is separate from liveness and is not rate-limited by patient traffic.
+let readiness;
+let readinessExpires = 0;
+app.get('/api/ready', async (_req, res) => {
+  if (Date.now() < readinessExpires) return res.status(readiness ? 200 : 503).json({ ready: readiness });
+  if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY || !env.SUPABASE_SECRET_KEY || !env.MASTER_ENCRYPTION_KEY) {
+    return res.status(503).json({ ready: false });
+  }
+  try {
+    const { supabaseAdmin } = require('./config/supabase');
+    const result = await Promise.race([
+      Promise.all([
+        supabaseAdmin.from('profiles').select('id', { head: true }).limit(1).abortSignal(AbortSignal.timeout(3000)),
+        supabaseAdmin.storage.getBucket(env.STORAGE_BUCKET),
+      ]),
+      new Promise((_, reject) => { const timer = setTimeout(() => reject(new Error('readiness timeout')), 3500); timer.unref(); }),
+    ]);
+    readiness = !result[0].error && !result[1].error && result[1].data?.public === false;
+  } catch { readiness = false; }
+  readinessExpires = Date.now() + 15000;
+  return res.status(readiness ? 200 : 503).json({ ready: readiness });
+});
+app.use(generalLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/hospitals', hospitalRoutes);
 app.use('/api/doctors', doctorRoutes);
@@ -63,7 +85,7 @@ app.use('/api/patients', patientRoutes);
 app.use((req, res) => {
   res.status(404).json({
     success: false,
-    message: `Route ${req.method} ${req.originalUrl} not found`,
+    message: 'Route not found',
   });
 });
 

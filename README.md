@@ -2,7 +2,7 @@
 
 ## Implementation and run guide
 
-The repository now targets the documented **cross-hospital secure sharing MVP**. Use the [setup and demonstration guide](SETUP.md) for the actual three applications, ordered Supabase migrations and test steps. See [verification and scope](VERIFICATION.md) for implemented functionality, test evidence and remaining production prerequisites.
+The repository now targets the documented **cross-hospital secure sharing MVP**. Use the [setup and demonstration guide](SETUP.md) for the actual three applications, ordered Supabase migrations and test steps. See [verification and scope](VERIFICATION.md) for implemented functionality, test evidence and remaining production prerequisites. Use [Vercel + Render + Android deployment](DEPLOYMENT.md) for release setup.
 
 - One role-aware React portal: patient locker, hospital onboarding/linking/upload, doctor token access, and authorized platform-admin provider review.
 - Node/Express API: access control, patient linking, AES-256-GCM envelope encryption, Ed25519 issuer signatures, expiring/use-limited grants, revocation and audit history.
