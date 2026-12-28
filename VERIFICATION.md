@@ -36,3 +36,7 @@ A patient can authorize a verified doctor for one report. The backend validates 
 - Hosted isolated Supabase staging: schema bootstrap transaction succeeded; SQL verified 8 tables, RLS on all, direct anonymous and authenticated read/update denied, service-role privileges allowed, private medical-reports bucket (20 MiB cap). No real patient records used. Hosted API journey still requires credentials on Render.
 
 - GitHub deployment-prep workflow passed all five jobs, including real PostgreSQL migration/privilege tests and Android emulator patient UI test: https://github.com/Bhavik9696/CryptoHealth/actions/runs/52296723607 . The emulator uses synthetic API responses, not live physical-device or deployed-backend checks.
+
+- Render staging deployed on the free plan; its process-health endpoint and authenticated database/private-Storage readiness check returned HTTP 200. The API-only bootstrap mode intentionally disables browser CORS and password recovery until the exact Vercel domain is verified.
+- Vercel import is configured with the real Render HTTPS backend origin; the account requires identity verification before the deployment can complete. No placeholder endpoint was deployed.
+- Android debug APK build workflow targets the verified Render staging API. It provides an installable test artifact, not a production-signed store release. QR sharing without a configured web address returns the raw token for manual entry.
