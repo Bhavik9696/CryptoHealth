@@ -10,7 +10,7 @@ import { reportService } from '@/services/report.service'
 import { ReportUpload } from '@/components/reports/ReportUpload'
 import { toast } from 'sonner'
 import { REPORT_TYPES } from '@/types/report'
-import { QUERY_KEYS } from '@/lib/constants'
+import { QUERY_KEYS, MONGO_WEB_MODE } from '@/lib/constants'
 
 const schema = z.object({
   patient_id: z.string().min(1, 'Please select a patient'),
@@ -25,6 +25,7 @@ export default function UploadReport() {
   const queryClient = useQueryClient()
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [syntheticAcknowledged, setSyntheticAcknowledged] = useState(false)
   const [uploadState, setUploadState] = useState<UploadState>('idle')
   const [progress, setProgress] = useState(0)
   const [uploadError, setUploadError] = useState<string | undefined>()
@@ -46,6 +47,7 @@ export default function UploadReport() {
       return
     }
 
+    if (MONGO_WEB_MODE && !syntheticAcknowledged) { toast.error('Confirm this file contains synthetic records only'); return }
     setUploadState('uploading')
     setUploadError(undefined)
     setProgress(0)
@@ -55,6 +57,7 @@ export default function UploadReport() {
       formData.append('file', selectedFile)
       formData.append('patient_id', values.patient_id)
       formData.append('report_type', values.report_type)
+      if (MONGO_WEB_MODE) formData.append('synthetic_ack', 'true')
 
       await reportService.uploadReport(formData, (p) => {
         setProgress(p)
@@ -130,6 +133,8 @@ export default function UploadReport() {
             error={uploadError}
           />
         </div>
+
+        {MONGO_WEB_MODE && <label className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"><input type="checkbox" checked={syntheticAcknowledged} onChange={e=>setSyntheticAcknowledged(e.target.checked)} required/>I confirm this file contains only synthetic demonstration data, no real medical information.</label>}
 
         {uploadState !== 'uploading' && uploadState !== 'processing' && uploadState !== 'success' && (
           <button

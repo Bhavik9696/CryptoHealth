@@ -1,0 +1,62 @@
+name: Verify isolated CryptoHealth Mongo web
+on:
+  push:
+    branches: [mongo-web-staging]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'web-mongo-backend/**'
+      - 'frontend/**'
+      - '.github/workflows/verify-mongo-web.yml'
+permissions:
+  contents: read
+jobs:
+  mongo-backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-mongo-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web-mongo-backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Start fresh loopback-only test replica set
+        run: |
+          docker run -d --rm --name cryptohealth-mongo-ci -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 60); do
+            if docker exec cryptohealth-mongo-ci mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' | grep -q 1; then break; fi
+            sleep 2
+          done
+          docker exec cryptohealth-mongo-ci mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          for i in $(seq 1 60); do
+            if docker exec cryptohealth-mongo-ci mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - run: npm run test:mongo
+      - if: always()
+        run: docker stop cryptohealth-mongo-ci || true
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Compile isolated Mongo web mode (no deployment)
+        env:
+          VITE_WEB_AUTH_MODE: mongo-preview
+          VITE_MONGO_WEB_API_URL: https://synthetic.example.com
+        run: npm run build

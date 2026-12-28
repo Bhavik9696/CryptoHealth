@@ -1,3 +1,4 @@
+import { MONGO_WEB_MODE } from '@/lib/constants'
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { RoleRoute } from './RoleRoute'
@@ -8,6 +9,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 const ProviderReview = lazy(() => import('@/pages/ProviderReview'))
 const PatientLinking = lazy(() => import('@/pages/PatientLinking'))
 const AccessToken = lazy(() => import('@/pages/AccessToken'))
+const MongoEmailAuth = lazy(() => import('@/pages/auth/MongoEmailAuth'))
 const Login = lazy(() => import('@/pages/auth/Login'))
 const Register = lazy(() => import('@/pages/auth/Register'))
 const ForgotPassword = lazy(() => import('@/pages/auth/ForgotPassword'))
@@ -37,10 +39,10 @@ export function AppRoutes() {
     <Suspense fallback={<PageLoader />}>
       <Routes>
         {/* Public routes */}
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/login" element={MONGO_WEB_MODE ? <MongoEmailAuth mode="login" /> : <Login />} />
+        <Route path="/register" element={MONGO_WEB_MODE ? <MongoEmailAuth mode="register" /> : <Register />} />
+        <Route path="/forgot-password" element={MONGO_WEB_MODE ? <Navigate to="/login" replace /> : <ForgotPassword />} />
+        <Route path="/reset-password" element={MONGO_WEB_MODE ? <Navigate to="/login" replace /> : <ResetPassword />} />
         <Route path="/403" element={<Forbidden />} />
 
         {/* Protected routes */}

@@ -1,0 +1,23 @@
+{
+  "name": "cryptohealth-web-mongo",
+  "version": "0.2.0",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/*.test.js",
+    "test:mongo": "node --test tests/mongo.integration.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "helmet": "^8.3.0",
+    "mongodb": "^7.0.0",
+    "multer": "^2.3.0",
+    "nodemailer": "11.4.1"
+  }
+}

@@ -1,3 +1,4 @@
+import { authStorage } from '@/lib/authStorage'
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { authService } from '@/services/auth.service'
@@ -27,9 +28,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Profile fetch failed — token may be expired
       // Clear auth state so ProtectedRoute redirects to login
-      sessionStorage.removeItem('crypto_health_token')
-      sessionStorage.removeItem('crypto_health_user')
-      sessionStorage.removeItem('crypto_health_profile')
+      authStorage.removeItem('crypto_health_token')
+      authStorage.removeItem('crypto_health_user')
+      authStorage.removeItem('crypto_health_profile')
       setUser(null)
       setProfile(null)
     } finally {
@@ -38,9 +39,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function checkAuth() {
-    const storedToken = sessionStorage.getItem('crypto_health_token')
-    const storedUser = sessionStorage.getItem('crypto_health_user')
-    const storedProfile = sessionStorage.getItem('crypto_health_profile')
+    const storedToken = authStorage.getItem('crypto_health_token')
+    const storedUser = authStorage.getItem('crypto_health_user')
+    const storedProfile = authStorage.getItem('crypto_health_profile')
 
     if (storedToken && storedUser) {
       try {
@@ -57,9 +58,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         console.error('Failed to restore auth session', err)
         // Clear invalid stored data
-        sessionStorage.removeItem('crypto_health_token')
-        sessionStorage.removeItem('crypto_health_user')
-        sessionStorage.removeItem('crypto_health_profile')
+        authStorage.removeItem('crypto_health_token')
+        authStorage.removeItem('crypto_health_user')
+        authStorage.removeItem('crypto_health_profile')
       }
     }
 

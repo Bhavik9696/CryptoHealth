@@ -1,3 +1,4 @@
+import { authStorage } from '@/lib/authStorage'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -41,9 +42,9 @@ export default function ResetPassword() {
     try {
       await authService.updatePassword(values.password, recoveryToken || undefined)
       setDone(true)
-      sessionStorage.removeItem('crypto_health_token')
-      sessionStorage.removeItem('crypto_health_user')
-      sessionStorage.removeItem('crypto_health_profile')
+      authStorage.removeItem('crypto_health_token')
+      authStorage.removeItem('crypto_health_user')
+      authStorage.removeItem('crypto_health_profile')
       window.dispatchEvent(new Event('crypto_health_auth_change'))
       setTimeout(() => navigate('/login'), 2000)
     } catch (err: unknown) {

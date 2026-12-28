@@ -1,0 +1,4 @@
+'use strict';
+const nodemailer=require('nodemailer');
+function createMailer(c){const t=nodemailer.createTransport({host:c.smtpHost,port:c.smtpPort,secure:c.smtpPort===465,requireTLS:c.smtpPort===587,auth:{user:c.smtpUser,pass:c.smtpPassword},tls:{minVersion:'TLSv1.2',rejectUnauthorized:true},connectionTimeout:8000,greetingTimeout:8000,socketTimeout:10000,disableFileAccess:true,disableUrlAccess:true,logger:false,debug:false});return{verify:()=>t.verify(),async sendCode(to,code){const r=await t.sendMail({from:{name:'CryptoHealth Staging',address:c.smtpFrom},to,subject:'Your CryptoHealth web verification code',text:`Your verification code is ${code}. It expires in ten minutes and can be used once. If you did not request it, ignore this email. CryptoHealth staging is for synthetic data only.`});if(!r.accepted?.length||r.rejected?.length)throw Error('SMTP recipient unavailable');},close:()=>t.close()};}
+module.exports={createMailer};

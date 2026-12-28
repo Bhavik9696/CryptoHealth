@@ -3,7 +3,10 @@
  * All API requests go through the backend server.
  * Override with VITE_API_URL in .env if needed.
  */
-export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '')
+export const MONGO_WEB_MODE = import.meta.env.VITE_WEB_AUTH_MODE === 'mongo-preview'
+const selectedApi = MONGO_WEB_MODE ? import.meta.env.VITE_MONGO_WEB_API_URL : import.meta.env.VITE_API_URL
+// Never send Mongo credentials to the default Supabase backend.
+export const API_BASE_URL = (selectedApi || (MONGO_WEB_MODE ? 'http://localhost:5001' : 'http://localhost:5000')).replace(/\/$/, '')
 
 /**
  * API URL for general routes (mounted at /api on the backend).
