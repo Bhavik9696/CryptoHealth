@@ -28,7 +28,7 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       # A debug-signed installable test APK, not a Play Store production release.
-      - run: flutter build apk --debug --dart-define=API_URL=https://cryptohealth-staging-api.onrender.com
+      - run: flutter build apk --debug --dart-define=API_URL=https://cryptohealth-staging-api.onrender.com --dart-define=WEB_URL=https://cryptohealth-staging-web.vercel.app
       - uses: actions/upload-artifact@v4
         with:
           name: CryptoHealth-Android-staging-APK
