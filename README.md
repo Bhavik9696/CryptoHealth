@@ -1,5 +1,17 @@
 > **Repository setup note:** The current checkout contains a React/Vite portal in `frontend/`, the Express API in `backend/`, and a Flutter patient UI prototype in `mobile_app/`. The web portal and API have code paths for the core workflows, while the mobile app still uses sample UI data and is not connected to live accounts or records. See [SETUP.md](SETUP.md) for commands and configuration that match the actual repository tree. Do not use real patient data until backend configuration, authorization policies, key management, and security testing have been completed.
 
+## Implementation and run guide
+
+The repository now targets the documented **cross-hospital secure sharing MVP**. Use the [setup and demonstration guide](SETUP.md) for the actual three applications, ordered Supabase migrations and test steps. See [verification and scope](VERIFICATION.md) for implemented functionality, test evidence and remaining production prerequisites.
+
+- One role-aware React portal: patient locker, hospital onboarding/linking/upload, doctor token access, and authorized platform-admin provider review.
+- Node/Express API: access control, patient linking, AES-256-GCM envelope encryption, Ed25519 issuer signatures, expiring/use-limited grants, revocation and audit history.
+- Flutter patient app: authenticated API-backed records, PDF/image viewing, QR sharing, linking and audit history.
+- Server-assisted encryption is the current prototype architecture; this is **not** end-to-end encrypted or ABDM certified. Use synthetic records only.
+
+The original product vision and design notes follow. Future integrations and security architecture research are roadmap items, not claims of current features.
+
+
 # Crypto Health
 
 > **Secure, patient-controlled medical-record locker and sharing platform**
