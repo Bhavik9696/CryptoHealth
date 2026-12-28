@@ -35,6 +35,8 @@ Set these values in Render (never source control):
 | CORS_ORIGINS | exact Vercel HTTPS origins (comma-separated, no wildcard or trailing slash) |
 | PASSWORD_RESET_REDIRECT_URL | exact Vercel HTTPS origin followed by /reset-password |
 
+For the first backend deployment only, before the Vercel domain exists, set `STAGING_API_ONLY=true` and omit CORS_ORIGINS and PASSWORD_RESET_REDIRECT_URL. This intentionally serves native/CLI API clients with browser access and password recovery disabled. Deploy Vercel using the verified Render URL; then set the exact verified Vercel origin and reset redirect, remove STAGING_API_ONLY, and redeploy Render. This avoids trusting an unverified or placeholder domain.
+
 Do not override Render's PORT. Deploy and require successful `/api/ready`; fail closed on missing credentials, wrong CORS configuration, or public bucket. Verify the real origin in the deploy dashboard rather than guessing the service URL.
 
 ## 3. Vercel frontend

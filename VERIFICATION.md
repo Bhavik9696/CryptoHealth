@@ -34,3 +34,5 @@ A patient can authorize a verified doctor for one report. The backend validates 
 - Backend: 10 Node tests passed, including production configuration rejection cases. Vercel-style build with synthetic HTTPS API origin passed.
 - Flutter analyze and all 3 existing tests passed after adding Android integration test dependencies; native emulator verification is a separate CI job.
 - Hosted isolated Supabase staging: schema bootstrap transaction succeeded; SQL verified 8 tables, RLS on all, direct anonymous and authenticated read/update denied, service-role privileges allowed, private medical-reports bucket (20 MiB cap). No real patient records used. Hosted API journey still requires credentials on Render.
+
+- GitHub deployment-prep workflow passed all five jobs, including real PostgreSQL migration/privilege tests and Android emulator patient UI test: https://github.com/Bhavik9696/CryptoHealth/actions/runs/52296723607 . The emulator uses synthetic API responses, not live physical-device or deployed-backend checks.

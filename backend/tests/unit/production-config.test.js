@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 
 const defaults = {
   NODE_ENV: 'production',
+  STAGING_API_ONLY: 'false',
   SUPABASE_URL: 'https://staging.example.invalid',
   SUPABASE_PUBLISHABLE_KEY: 'test-publishable-not-a-secret',
   SUPABASE_SECRET_KEY: 'test-secret-not-a-secret',
@@ -33,4 +34,8 @@ test('production config rejects external recovery and insecure storage bucket',(
 test('production config rejects invalid or identical credentials',()=>{
   assert.notEqual(validate({MASTER_ENCRYPTION_KEY:'invalid'}).status,0);
   assert.notEqual(validate({SUPABASE_SECRET_KEY:defaults.SUPABASE_PUBLISHABLE_KEY}).status,0);
+});
+
+test('API-only staging disables browser origins and recovery during first deployment',()=>{
+  assert.equal(validate({STAGING_API_ONLY:'true',CORS_ORIGINS:'',PASSWORD_RESET_REDIRECT_URL:''}).status,0);
 });

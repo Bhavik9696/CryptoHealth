@@ -170,6 +170,7 @@ async function updateProfile(userId, updates) {
  * callers cannot use this endpoint to discover registered accounts.
  */
 async function sendPasswordResetEmail(email) {
+  if (require('../config/env').env.STAGING_API_ONLY) throw new BadRequestError('Password recovery is unavailable until the staging frontend is connected.');
   const { error } = await createAuthClient().auth.resetPasswordForEmail(email, {
     redirectTo: require('../config/env').env.PASSWORD_RESET_REDIRECT_URL,
   });
