@@ -25,5 +25,7 @@ A patient can authorize a verified doctor for one report. The backend validates 
 
 - Backend: `npm test` — 6 passed, 0 failed (5 crypto unit tests and 1 synthetic Express workflow test).
 - Web: `npm run build` — passed TypeScript and Vite production build; `npm run lint` completed with non-blocking React hook/library warnings.
-- Flutter: source formatted successfully with Dart 3.14.4; Flutter 3.50.4 dependency resolution and runtime tests are pending locally. CI is configured to analyze and test after dependency installation.
+- Flutter 3.50.4 / Dart 3.14.4: dependency resolution and formatting passed; `flutter analyze` reported no issues; `flutter test` passed all three tests (two mocked patient API tests and one authentication-screen widget test). The dependency lockfile is committed.
 - Live Supabase Auth, PostgreSQL RLS/migrations, Storage and native device execution have not been validated. Follow SETUP.md with a new synthetic-data project.
+
+- GitHub Actions: all three jobs (backend, frontend, Flutter) succeeded for code commit `af2bf05bd09e3ddbfbc00c504960edaf3a98d019`. [Workflow results](https://github.com/Bhavik9696/CryptoHealth/actions/runs/52293486039).
