@@ -135,13 +135,14 @@ export default function Register() {
   async function onSubmit(values: RegisterFormValues) {
     setServerError(null)
     try {
-      await authService.signUp(
+      const result = await authService.signUp(
         values.email,
         values.password,
         values.fullName,
         values.role,
         values.phone || undefined,
       )
+      if (!result.session?.access_token) { setServerError('Account created. Confirm your email, then sign in.'); return }
       navigate('/dashboard', { replace: true })
     } catch (err: unknown) {
       if (

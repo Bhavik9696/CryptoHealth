@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { authService } from '@/services/auth.service'
 import type { AuthContextType, User, Profile } from '@/types/auth'
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient()
   const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
@@ -25,9 +27,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Profile fetch failed — token may be expired
       // Clear auth state so ProtectedRoute redirects to login
-      localStorage.removeItem('crypto_health_token')
-      localStorage.removeItem('crypto_health_user')
-      localStorage.removeItem('crypto_health_profile')
+      sessionStorage.removeItem('crypto_health_token')
+      sessionStorage.removeItem('crypto_health_user')
+      sessionStorage.removeItem('crypto_health_profile')
       setUser(null)
       setProfile(null)
     } finally {
@@ -36,9 +38,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function checkAuth() {
-    const storedToken = localStorage.getItem('crypto_health_token')
-    const storedUser = localStorage.getItem('crypto_health_user')
-    const storedProfile = localStorage.getItem('crypto_health_profile')
+    const storedToken = sessionStorage.getItem('crypto_health_token')
+    const storedUser = sessionStorage.getItem('crypto_health_user')
+    const storedProfile = sessionStorage.getItem('crypto_health_profile')
 
     if (storedToken && storedUser) {
       try {
@@ -48,16 +50,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         // Set loading to false early to prevent UI flickering on initial load
         // while we fetch the updated profile in the background.
-        setLoading(false)
+        setLoading(true)
         // Verify session is still valid by fetching profile from backend
         await fetchProfile()
         return
       } catch (err) {
         console.error('Failed to restore auth session', err)
         // Clear invalid stored data
-        localStorage.removeItem('crypto_health_token')
-        localStorage.removeItem('crypto_health_user')
-        localStorage.removeItem('crypto_health_profile')
+        sessionStorage.removeItem('crypto_health_token')
+        sessionStorage.removeItem('crypto_health_user')
+        sessionStorage.removeItem('crypto_health_profile')
       }
     }
 
@@ -74,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Listen for auth changes from authService (login/logout/register)
     const handleAuthChange = () => {
       // eslint-disable-next-line react-compiler/react-compiler
+      queryClient.clear()
       checkAuth()
     }
     window.addEventListener('crypto_health_auth_change', handleAuthChange)
@@ -81,10 +84,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       window.removeEventListener('crypto_health_auth_change', handleAuthChange)
     }
-  }, [])
+  }, [queryClient])
 
   async function signOut() {
     await authService.signOut()
+    queryClient.clear()
     setUser(null)
     setProfile(null)
   }

@@ -41,11 +41,11 @@ const grantIdParamSchema = Joi.object({
 });
 
 const tokenParamSchema = Joi.object({
-  token: Joi.string().min(10).required(),
+  token: Joi.string().pattern(/^[a-f0-9]{96}$/i).required(),
 });
 
 const validateTokenBodySchema = Joi.object({
-  token: Joi.string().min(10).required().messages({
+  token: Joi.string().pattern(/^[a-f0-9]{96}$/i).required().messages({
     'any.required': 'token is required',
     'string.min': 'token is too short',
   }),
@@ -98,7 +98,7 @@ const tokenRouter = express.Router();
 tokenRouter.post(
   '/validate',
   authenticate,
-  authorize(ROLES.DOCTOR, ROLES.HOSPITAL_ADMIN),
+  authorize(ROLES.DOCTOR),
   validate(validateTokenBodySchema),
   accessGrantController.validateToken
 );
@@ -107,7 +107,7 @@ tokenRouter.post(
 tokenRouter.get(
   '/:token/report',
   authenticate,
-  authorize(ROLES.DOCTOR, ROLES.HOSPITAL_ADMIN),
+  authorize(ROLES.DOCTOR),
   validateParams(tokenParamSchema),
   accessGrantController.getReportViaToken
 );

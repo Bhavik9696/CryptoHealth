@@ -40,10 +40,13 @@ async function createAuditLog({
 
     if (error) {
       // Audit logging should never block the main operation
-      console.error('Audit log error:', error);
+      console.error('Audit log error:', error.code || 'unknown');
+      return false;
     }
+    return true;
   } catch (err) {
-    console.error('Audit log exception:', err);
+    console.error('Audit log exception:', err.message);
+    return false;
   }
 }
 

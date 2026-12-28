@@ -6,6 +6,7 @@ import { StatCard } from '@/components/dashboard/StatCard'
 import { RecentReports } from '@/components/dashboard/RecentReports'
 import { ActivityFeed } from '@/components/dashboard/ActivityFeed'
 import { SkeletonCard } from '@/components/common/Loading'
+import { sharingService } from '@/services/sharing.service'
 import { reportService } from '@/services/report.service'
 import { auditService } from '@/services/audit.service'
 import { QUERY_KEYS } from '@/lib/constants'
@@ -26,6 +27,7 @@ export default function Dashboard() {
     throwOnError: false,   // Never crash the component tree on failure
   })
 
+  const {data: shares} = useQuery({queryKey: QUERY_KEYS.SHARES, queryFn:()=>sharingService.getShares({status:'active'}), enabled:profile?.role==='patient'})
   const reports = reportsData?.data ?? []
   const logs = logsData?.data ?? []
   const totalReports = reportsData?.total ?? 0
@@ -49,7 +51,7 @@ export default function Dashboard() {
             <StatCard title="Total Reports" value={totalReports} icon={FileText} color="blue" />
             <StatCard title="Verified Reports" value={reports.filter(r => r.status === 'VERIFIED').length} icon={FileText} color="emerald" />
             <StatCard title="Pending Verification" value={reports.filter(r => r.status === 'PENDING').length} icon={FileText} color="amber" />
-            <StatCard title="Active Shares" value={0} icon={Share2} color="purple" />
+            {profile?.role==='patient' && <StatCard title="Active Shares" value={shares?.total ?? 0} icon={Share2} color="purple" />}
           </>
         )}
       </div>
@@ -61,7 +63,7 @@ export default function Dashboard() {
           { label: 'All Patients', icon: Users, path: '/patients', color: 'emerald' },
           { label: 'All Reports', icon: FileText, path: '/reports', color: 'amber' },
           { label: 'Sharing', icon: Share2, path: '/sharing', color: 'purple' },
-        ].map((action) => (
+        ].filter(action => profile?.role==='patient' ? ['/reports','/sharing'].includes(action.path) : action.path!=='/sharing' && (profile?.role!=='admin'||action.path!=='/reports/upload')).map((action) => (
           <button
             key={action.path}
             onClick={() => navigate(action.path)}

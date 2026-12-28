@@ -66,6 +66,7 @@ router.get(
 router.get(
   '/hospital/:hospitalId',
   authenticate,
+  authorize(ROLES.HOSPITAL_ADMIN, ROLES.ADMIN),
   validateParams(hospitalIdParamSchema),
   doctorController.listDoctorsByHospital
 );
@@ -74,6 +75,7 @@ router.get(
 router.get(
   '/:id',
   authenticate,
+  authorize(ROLES.ADMIN),
   validateParams(uuidParamSchema),
   doctorController.getDoctor
 );

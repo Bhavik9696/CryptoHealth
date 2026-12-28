@@ -30,8 +30,9 @@ async function listReports(req, res, next) {
       user: req.user,
       patientId: req.query.patientId,
       hospitalId: req.query.hospitalId,
-      page: Number(req.query.page) || 1,
-      limit: Math.min(Number(req.query.limit) || 20, 100),
+      page: Math.max(1, Number.parseInt(req.query.page,10) || 1),
+      limit: Math.min(100, Math.max(1, Number.parseInt(req.query.limit,10)||20)),
+      status: req.query.status, search: req.query.search,
     });
     return sendSuccess(res, { message: 'Reports retrieved', data: result });
   } catch (error) {
@@ -42,7 +43,7 @@ async function listReports(req, res, next) {
 async function getReport(req, res, next) {
   try {
     const report = await reportService.getReport(req.params.id, req.user);
-    return sendSuccess(res, { message: 'Report retrieved', data: report });
+    return sendSuccess(res, { message: 'Report retrieved', data: reportService.publicReport(report) });
   } catch (error) {
     next(error);
   }

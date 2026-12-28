@@ -10,6 +10,8 @@ const schema = z.object({
   duration_minutes: z.number().min(1),
   can_view: z.boolean(),
   can_download: z.boolean(),
+  one_time: z.boolean(),
+  recipient_id: z.string().optional().refine(v=>!v||/^[0-9a-f-]{36}$/i.test(v),'Enter the doctor user ID'),
 })
 
 type FormValues = z.infer<typeof schema>
@@ -25,7 +27,7 @@ interface ShareDialogProps {
 export function ShareDialog({ open, report, onClose, onShare, loading }: ShareDialogProps) {
   const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { duration_minutes: 30, can_view: true, can_download: false },
+    defaultValues: { duration_minutes: 30, can_view: true, can_download: false, one_time: true, recipient_id: '' },
   })
 
   if (!open || !report) return null
@@ -36,6 +38,8 @@ export function ShareDialog({ open, report, onClose, onShare, loading }: ShareDi
       duration_minutes: values.duration_minutes,
       can_view: values.can_view,
       can_download: values.can_download,
+      max_uses: values.one_time ? 1 : undefined,
+      recipient_id: values.recipient_id || undefined,
     })
   }
 
@@ -88,6 +92,8 @@ export function ShareDialog({ open, report, onClose, onShare, loading }: ShareDi
             </div>
           </div>
 
+          <label className="block text-sm">Doctor user ID (optional)<input className="block w-full border rounded p-2" {...register('recipient_id')} />{errors.recipient_id && <span className="text-red-600">{errors.recipient_id.message}</span>}</label>
+          <label className="flex gap-2 text-sm"><input type="checkbox" {...register('one_time')} /> One-time file access</label>
           <div className="flex gap-3 pt-2">
             <button
               type="button"

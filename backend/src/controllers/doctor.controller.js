@@ -1,6 +1,7 @@
 /**
  * Doctor Controller — handles HTTP request/response for doctor endpoints.
  */
+const { verifyHospitalAdmin } = require('../services/hospital.service');
 const doctorService = require('../services/doctor.service');
 const { createAuditLog } = require('../services/audit.service');
 const { sendSuccess } = require('../utils/apiResponse');
@@ -12,6 +13,7 @@ const { AUDIT_ACTIONS, AUDIT_RESULTS } = require('../utils/constants');
 async function registerDoctor(req, res, next) {
   try {
     const { userId, hospitalId, licenseNumber, specialization } = req.body;
+    if (req.user.role !== 'admin') await verifyHospitalAdmin(req.user.id, hospitalId);
 
     const doctor = await doctorService.registerDoctor({
       userId,
@@ -79,6 +81,7 @@ async function getDoctor(req, res, next) {
 async function listDoctorsByHospital(req, res, next) {
   try {
     const { page, limit, includeInactive } = req.query;
+    if(req.user.role !== 'admin') await verifyHospitalAdmin(req.user.id, req.params.hospitalId);
 
     const result = await doctorService.listDoctorsByHospital(
       req.params.hospitalId,

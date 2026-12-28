@@ -85,6 +85,18 @@ router.get(
   hospitalController.getMyHospital
 );
 
+// Platform administrator verifies institutional registration out of band.
+router.patch('/:id/verify', authenticate, authorize(ROLES.ADMIN), validateParams(uuidParamSchema), async (req,res,next)=>{
+  try {
+    const {supabaseAdmin} = require('../config/supabase');
+    const {data,error} = await supabaseAdmin.from('hospitals').update({is_verified:true}).eq('id',req.params.id)
+      .select('id,name,is_verified').maybeSingle();
+    if(error || !data) throw new (require('../utils/errors').NotFoundError)('Hospital not found');
+    await require('../services/audit.service').createAuditLog({actorId:req.user.id,actorRole:req.user.role,action:'HOSPITAL_VERIFIED',resourceType:'hospital',resourceId:data.id,result:'success',ipAddress:req.ip});
+    res.json({success:true,data});
+  } catch(e){next(e);}
+});
+
 // GET /api/hospitals/:id — Get hospital details
 router.get(
   '/:id',

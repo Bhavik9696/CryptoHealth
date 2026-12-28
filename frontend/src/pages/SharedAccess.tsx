@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, useLocation, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, ArrowLeft, Download, FileText, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
@@ -7,7 +7,9 @@ import { sharingService } from '@/services/sharing.service'
 import { Loading } from '@/components/common/Loading'
 
 export default function SharedAccess() {
-  const { token = '' } = useParams<{ token: string }>()
+  const { token: legacyToken } = useParams<{ token: string }>()
+  const location = useLocation()
+  const token = legacyToken || location.hash.slice(1)
   const [fileUrl, setFileUrl] = useState('')
   const [opening, setOpening] = useState(false)
   const { data, isLoading, isError, error } = useQuery({
@@ -54,7 +56,7 @@ export default function SharedAccess() {
   const isDownload = grant.scope === 'download'
   return (
     <div className="max-w-4xl mx-auto space-y-5">
-      <Link to="/sharing" className="inline-flex items-center gap-2 text-slate-500 hover:text-slate-900 text-sm"><ArrowLeft className="w-4 h-4" /> Temporary access</Link>
+      <Link to="/access-token" className="inline-flex items-center gap-2 text-slate-500 hover:text-slate-900 text-sm"><ArrowLeft className="w-4 h-4" /> Temporary access</Link>
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex items-start gap-4">
           <div className="rounded-xl bg-teal-50 p-3"><FileText className="w-6 h-6 text-teal-700" /></div>
@@ -72,6 +74,8 @@ export default function SharedAccess() {
           <Download className="w-4 h-4" /> {opening ? 'Opening report...' : (isDownload ? 'Download shared report' : 'View shared report')}
         </button>
       </div>
+      {fileUrl && <p className="text-teal-700 font-semibold">Verified issuer signature and report integrity</p>}
+      {fileUrl && isDownload && <a href={fileUrl} download={report.file_name} className="text-teal-700 underline">Save file</a>}
       {fileUrl && <div className="bg-white border border-slate-200 rounded-xl overflow-hidden h-[70vh]"><iframe src={fileUrl} title="Authorized shared medical report" className="w-full h-full" /></div>}
     </div>
   )

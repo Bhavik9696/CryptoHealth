@@ -9,9 +9,9 @@ const apiClient = axios.create({
   },
 })
 
-// Attach access token to every request from localStorage
+// Attach access token to every request from sessionStorage
 apiClient.interceptors.request.use(async (config) => {
-  const token = localStorage.getItem('crypto_health_token')
+  const token = sessionStorage.getItem('crypto_health_token')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -23,9 +23,9 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     if (error.response?.status === 401 && !window.location.pathname.includes('/login')) {
-      localStorage.removeItem('crypto_health_token')
-      localStorage.removeItem('crypto_health_user')
-      localStorage.removeItem('crypto_health_profile')
+      sessionStorage.removeItem('crypto_health_token')
+      sessionStorage.removeItem('crypto_health_user')
+      sessionStorage.removeItem('crypto_health_profile')
       window.location.href = '/login'
     }
     return Promise.reject(error)

@@ -55,19 +55,19 @@ export default function Verification() {
       </div>
 
       {result && (
-        <div className={`border rounded-xl p-6 space-y-4 ${result.signature_valid ? 'bg-emerald-500/5 border-emerald-500/30' : 'bg-red-500/5 border-red-500/30'}`}>
+        <div className={`border rounded-xl p-6 space-y-4 ${(result.signature_valid && result.hash_valid) ? 'bg-emerald-500/5 border-emerald-500/30' : 'bg-red-500/5 border-red-500/30'}`}>
           <div className="flex items-center gap-3">
-            {result.signature_valid ? (
+            {(result.signature_valid && result.hash_valid) ? (
               <CheckCircle className="w-8 h-8 text-emerald-400 shrink-0" />
             ) : (
               <XCircle className="w-8 h-8 text-red-400 shrink-0" />
             )}
             <div>
-              <h3 className={`font-bold text-lg ${result.signature_valid ? 'text-emerald-400' : 'text-red-400'}`}>
-                {result.signature_valid ? '✓ VERIFIED' : '⚠ VERIFICATION FAILED'}
+              <h3 className={`font-bold text-lg ${(result.signature_valid && result.hash_valid) ? 'text-emerald-400' : 'text-red-400'}`}>
+                {(result.signature_valid && result.hash_valid) ? '✓ VERIFIED' : '⚠ VERIFICATION FAILED'}
               </h3>
               <p className="text-slate-400 text-sm">
-                {result.signature_valid
+                {(result.signature_valid && result.hash_valid)
                   ? 'This report passed cryptographic verification.'
                   : 'The report could not be verified. The signature may be invalid or the report may have been tampered with.'
                 }

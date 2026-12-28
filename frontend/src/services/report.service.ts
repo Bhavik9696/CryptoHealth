@@ -1,6 +1,6 @@
 import apiClient from './api'
 import type { MedicalReport } from '@/types/report'
-import type { ApiResponse, PaginatedResponse } from '@/types/api'
+import type { ApiResponse } from '@/types/api'
 
 export const reportService = {
   async getReports(params?: Record<string, unknown>): Promise<{ data: MedicalReport[]; total: number; page: number; limit: number; totalPages: number }> {

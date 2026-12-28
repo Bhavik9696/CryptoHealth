@@ -28,6 +28,7 @@ const statusClasses: Record<string, string> = {
 
 export default function Sharing() {
   const queryClient = useQueryClient()
+  const [selectedId,setSelectedId] = useState('')
   const [shareDialogOpen, setShareDialogOpen] = useState(false)
   const [qrShare, setQrShare] = useState<Share | null>(null)
   const [revokeTarget, setRevokeTarget] = useState<Share | null>(null)
@@ -68,7 +69,7 @@ export default function Sharing() {
     onError: () => toast.error('Failed to revoke access'),
   })
 
-  const selectedReport = reports[0] ?? null
+  const selectedReport = reports.find(r=>r.id===selectedId) ?? reports[0] ?? null
 
   return (
     <div className="space-y-6">
@@ -78,6 +79,7 @@ export default function Sharing() {
           <p className="text-slate-500 text-sm mt-0.5">{activeShares.length} active shares</p>
         </div>
         <button
+          disabled={!selectedReport}
           onClick={() => setShareDialogOpen(true)}
           className="flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-medium transition-colors shadow-sm"
         >
@@ -86,6 +88,7 @@ export default function Sharing() {
         </button>
       </div>
 
+      <label className="block text-sm">Choose a report to share<select value={selectedReport?.id ?? ''} onChange={e=>setSelectedId(e.target.value)} className="block w-full border rounded-lg p-2 mt-1">{reports.map(r=><option key={r.id} value={r.id}>{r.file_name} · {r.report_type}</option>)}</select></label>
       {isLoading ? (
         <Loading text="Loading shares..." />
       ) : shares.length === 0 ? (

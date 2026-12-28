@@ -1,6 +1,7 @@
 /**
  * Patient Link Controller — handles HTTP request/response for patient linking.
  */
+const { requireProvider } = require('../services/providerAccess.service');
 const patientLinkService = require('../services/patientLink.service');
 const { createAuditLog } = require('../services/audit.service');
 const { sendSuccess } = require('../utils/apiResponse');
@@ -37,7 +38,9 @@ async function generateCode(req, res, next) {
  */
 async function resolveCode(req, res, next) {
   try {
-    const { code, hospitalId, doctorId } = req.body;
+    const { code, hospitalId } = req.body;
+    const membership = await requireProvider(req.user, hospitalId);
+    const doctorId = req.user.role === 'doctor' ? membership.id : null;
 
     const result = await patientLinkService.resolveCode({
       code,
@@ -96,6 +99,7 @@ async function getLinkedPatients(req, res, next) {
   try {
     const { page, limit } = req.query;
 
+    await requireProvider(req.user, req.params.hospitalId);
     const result = await patientLinkService.getLinkedPatients(req.params.hospitalId, {
       page: parseInt(page) || 1,
       limit: parseInt(limit) || 20,

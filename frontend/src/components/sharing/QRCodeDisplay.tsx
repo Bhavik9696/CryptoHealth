@@ -20,7 +20,7 @@ export function QRCodeDisplay({ share, onRevoke, onClose, revoking }: QRCodeDisp
     return () => clearInterval(timer)
   }, [share.expires_at])
 
-  const shareUrl = `${window.location.origin}/shared/${share.access_token ?? share.id}`
+  const shareUrl = `${window.location.origin}/shared#${share.access_token ?? ''}`
 
   function copyLink() {
     navigator.clipboard.writeText(shareUrl)

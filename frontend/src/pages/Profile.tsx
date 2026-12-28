@@ -3,16 +3,15 @@ import { useAuth } from '@/context/AuthContext'
 import { User, Shield, Building2, BadgeCheck, Save } from 'lucide-react'
 import { getInitials } from '@/lib/utils'
 import { toast } from 'sonner'
+import api from '@/services/api'
 
 export default function Profile() {
   const { user, profile } = useAuth()
   const [editing, setEditing] = useState(false)
   const [displayName, setDisplayName] = useState(profile?.full_name ?? '')
 
-  function handleSave() {
-    // Would call profile update API
-    toast.success('Profile updated successfully')
-    setEditing(false)
+  async function handleSave() {
+    try { await api.put('/auth/profile',{full_name:displayName}); window.dispatchEvent(new Event('crypto_health_auth_change')); toast.success('Profile updated successfully'); setEditing(false) } catch {toast.error('Unable to save profile')}
   }
 
   const initials = profile ? getInitials(profile.full_name) : '?'

@@ -2,7 +2,7 @@
  * Auth Service — handles all authentication and profile operations
  * via Supabase Auth and the profiles table.
  */
-const { supabase, supabaseAdmin } = require('../config/supabase');
+const { createAuthClient, supabaseAdmin } = require('../config/supabase');
 const { ROLES } = require('../utils/constants');
 const {
   BadRequestError,
@@ -22,7 +22,7 @@ async function register({ email, password, fullName, phone, role }) {
   }
 
   // Create user in Supabase Auth
-  const { data: authData, error: authError } = await supabase.auth.signUp({
+  const { data: authData, error: authError } = await createAuthClient().auth.signUp({
     email,
     password,
   });
@@ -34,7 +34,7 @@ async function register({ email, password, fullName, phone, role }) {
     throw new BadRequestError(authError.message);
   }
 
-  if (!authData.user) {
+  if (!authData.user || (Array.isArray(authData.user.identities) && authData.user.identities.length === 0)) {
     throw new BadRequestError('Registration failed');
   }
 
@@ -52,8 +52,8 @@ async function register({ email, password, fullName, phone, role }) {
 
   if (profileError) {
     console.error('Profile creation error:', profileError);
-    // Clean up: attempt to delete the auth user if profile creation fails
-    await supabaseAdmin.auth.admin.deleteUser(authData.user.id);
+    // Never delete an auth account on a profile conflict; signup can return
+    // an obfuscated existing user when email confirmations are enabled.
     throw new BadRequestError('Failed to create user profile');
   }
 
@@ -71,7 +71,7 @@ async function register({ email, password, fullName, phone, role }) {
  * Login a user with email and password.
  */
 async function login({ email, password }) {
-  const { data, error } = await supabase.auth.signInWithPassword({
+  const { data, error } = await createAuthClient().auth.signInWithPassword({
     email,
     password,
   });
@@ -106,7 +106,7 @@ async function login({ email, password }) {
  */
 async function logout(token) {
   // Set the session for this specific token before signing out
-  const { error } = await supabase.auth.signOut({ scope: 'local' });
+  const { error } = await supabaseAdmin.auth.admin.signOut(token, 'local');
 
   if (error) {
     console.warn('Logout warning:', error.message);
@@ -170,7 +170,7 @@ async function updateProfile(userId, updates) {
  * callers cannot use this endpoint to discover registered accounts.
  */
 async function sendPasswordResetEmail(email) {
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+  const { error } = await createAuthClient().auth.resetPasswordForEmail(email, {
     redirectTo: require('../config/env').env.PASSWORD_RESET_REDIRECT_URL,
   });
   if (error) {

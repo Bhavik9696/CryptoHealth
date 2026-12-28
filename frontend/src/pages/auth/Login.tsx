@@ -19,7 +19,8 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false)
   const [authError, setAuthError] = useState<string | null>(null)
 
-  const from = (location.state as { from?: { pathname: string } })?.from?.pathname || '/dashboard'
+  const previous = (location.state as { from?: { pathname: string; hash?: string } })?.from
+  const from = previous?.pathname ? previous.pathname + (previous.hash || '') : '/dashboard'
 
   const {
     register,

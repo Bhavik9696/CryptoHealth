@@ -29,7 +29,16 @@ router.get(
         .range(from, to);
 
       // Only platform admins can review the platform-wide feed.
-      if (req.user.role !== ROLES.ADMIN) {
+      if (req.user.role === ROLES.PATIENT) {
+        const { data: reports, error: lookupError } = await supabaseAdmin.from('medical_reports').select('id').eq('patient_id', req.user.id);
+        if (lookupError) throw new BadRequestError('Unable to retrieve report access history');
+        const { data: grants, error: grantError } = await supabaseAdmin.from('access_grants').select('id').eq('patient_id', req.user.id);
+        if (grantError) throw new BadRequestError('Unable to retrieve grant history');
+        const clauses = ['actor_id.eq.' + req.user.id];
+        if (reports?.length) clauses.push('and(resource_type.eq.medical_report,resource_id.in.(' + reports.map(r=>r.id).join(',') + '))');
+        if (grants?.length) clauses.push('and(resource_type.eq.access_grant,resource_id.in.(' + grants.map(g=>g.id).join(',') + '))');
+        query = query.or(clauses.join(','));
+      } else if (req.user.role !== ROLES.ADMIN) {
         query = query.eq('actor_id', req.user.id);
       }
 
@@ -45,7 +54,7 @@ router.get(
       return res.json({
         success: true,
         message: 'Audit logs retrieved',
-        data: data || [],
+        data: (data || []).map(row=>req.user.role===ROLES.ADMIN||row.actor_id===req.user.id?row:{...row,ip_address:null}),
         total,
         page,
         limit,

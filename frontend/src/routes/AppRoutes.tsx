@@ -1,9 +1,13 @@
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
+import { RoleRoute } from './RoleRoute'
 import { ProtectedRoute } from './ProtectedRoute'
 import { AppLayout } from '@/components/layout/AppLayout'
 
 // Lazy-loaded pages
+const ProviderReview = lazy(() => import('@/pages/ProviderReview'))
+const PatientLinking = lazy(() => import('@/pages/PatientLinking'))
+const AccessToken = lazy(() => import('@/pages/AccessToken'))
 const Login = lazy(() => import('@/pages/auth/Login'))
 const Register = lazy(() => import('@/pages/auth/Register'))
 const ForgotPassword = lazy(() => import('@/pages/auth/ForgotPassword'))
@@ -50,15 +54,19 @@ export function AppRoutes() {
         >
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="dashboard" element={<Dashboard />} />
-          <Route path="patients" element={<Patients />} />
-          <Route path="patients/:patientId" element={<PatientDetails />} />
+          <Route path="patients" element={<RoleRoute allowedRoles={['doctor', 'hospital_admin', 'admin']}><Patients /></RoleRoute>} />
+          <Route path="patients/:patientId" element={<RoleRoute allowedRoles={['doctor', 'hospital_admin', 'admin']}><PatientDetails /></RoleRoute>} />
           <Route path="reports" element={<Reports />} />
-          <Route path="reports/upload" element={<UploadReport />} />
+          <Route path="reports/upload" element={<RoleRoute allowedRoles={['doctor', 'hospital_admin']}><UploadReport /></RoleRoute>} />
           <Route path="reports/:reportId" element={<ReportDetails />} />
           <Route path="verification" element={<Verification />} />
-          <Route path="sharing" element={<Sharing />} />
-          <Route path="shared/:token" element={<SharedAccess />} />
+          <Route path="sharing" element={<RoleRoute allowedRoles={['patient']}><Sharing /></RoleRoute>} />
+          <Route path="shared" element={<RoleRoute allowedRoles={['doctor']}><SharedAccess /></RoleRoute>} />
+          <Route path="shared/:token" element={<RoleRoute allowedRoles={['doctor']}><SharedAccess /></RoleRoute>} />
           <Route path="access-logs" element={<AccessLogs />} />
+          <Route path="linking" element={<RoleRoute allowedRoles={['patient','doctor','hospital_admin']}><PatientLinking /></RoleRoute>} />
+          <Route path="access-token" element={<RoleRoute allowedRoles={['doctor']}><AccessToken /></RoleRoute>} />
+          <Route path="provider-review" element={<RoleRoute allowedRoles={['admin']}><ProviderReview /></RoleRoute>} />
           <Route path="profile" element={<Profile />} />
         </Route>
 

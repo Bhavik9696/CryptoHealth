@@ -20,7 +20,7 @@ const accessGrantService = require('../services/accessGrant.service');
 
 const router = express.Router();
 const patientOnly = [authenticate, authorize(ROLES.PATIENT)];
-const providerOnly = [authenticate, authorize(ROLES.DOCTOR, ROLES.HOSPITAL_ADMIN)];
+const providerOnly = [authenticate, authorize(ROLES.DOCTOR)];
 
 function publicShare(grant, actor, accessToken) {
   const status = String(grant.status || 'active').toLowerCase();
@@ -65,6 +65,7 @@ router.post('/', ...patientOnly, async (req, res, next) => {
       duration_minutes: Joi.number().integer().min(1).max(10080).required(),
       can_view: Joi.boolean().default(true),
       can_download: Joi.boolean().default(false),
+      max_uses: Joi.number().integer().min(1).max(100).optional(),
     });
     const { error, value } = schema.validate(req.body, { abortEarly: false, stripUnknown: true });
     if (error) throw new BadRequestError(error.details.map((item) => item.message).join('; '));
@@ -76,6 +77,7 @@ router.post('/', ...patientOnly, async (req, res, next) => {
       recipientId: value.recipient_id || null,
       scope: value.can_download ? 'download' : 'view',
       expiresInMinutes: value.duration_minutes,
+      maxUses: value.max_uses ?? null,
       ipAddress: req.ip,
     });
 
@@ -141,9 +143,11 @@ router.post('/validate', sensitiveLimiter, ...providerOnly, async (req, res, nex
   } catch (error) { return next(error); }
 });
 
-router.get('/:token/file', sensitiveLimiter, ...providerOnly, async (req, res, next) => {
+async function streamSharedFile(req, res, next) {
   try {
-    const result = await accessGrantService.validateToken(req.params.token, req.user.id, req.ip, {
+    const token = req.body?.token || req.params.token;
+    if(typeof token !== 'string' || !/^[a-f0-9]{96}$/i.test(token)) throw new BadRequestError('Invalid access token');
+    const result = await accessGrantService.validateToken(token, req.user.id, req.ip, {
       consume: true, actorRole: req.user.role,
     });
     const reportId = result.report?.id;
@@ -195,9 +199,10 @@ router.get('/:token/file', sensitiveLimiter, ...providerOnly, async (req, res, n
     );
     if (!signatureValid) throw new Error('Report issuer signature verification failed');
 
+    res.set('X-Issuer-Verified', 'true');
     const isDownload = result.grant.scope === 'download';
     const fileName = String(report.file_name || 'medical-report').replace(/[\r\n"]/g, '_');
-    await createAuditLog({
+    const audited = await createAuditLog({
       actorId: req.user.id,
       actorRole: req.user.role,
       action: isDownload ? AUDIT_ACTIONS.REPORT_DOWNLOADED : AUDIT_ACTIONS.REPORT_VIEWED,
@@ -207,11 +212,15 @@ router.get('/:token/file', sensitiveLimiter, ...providerOnly, async (req, res, n
       metadata: { access_grant_id: result.grant.id, via_temporary_share: true },
       ipAddress: req.ip,
     });
+    if (!audited) throw new Error('Report access audit unavailable');
     res.set('Content-Type', report.mime_type || 'application/octet-stream');
     res.set('Content-Disposition', `${isDownload ? 'attachment' : 'inline'}; filename="${fileName}"`);
     res.set('Cache-Control', 'private, no-store');
     return res.send(plaintext);
   } catch (error) { return next(error); }
-});
+}
 
+router.post('/file', sensitiveLimiter, ...providerOnly, streamSharedFile);
+// Backwards compatibility for previously issued links. New clients send the token in the request body.
+router.get('/:token/file', sensitiveLimiter, ...providerOnly, streamSharedFile);
 module.exports = router;

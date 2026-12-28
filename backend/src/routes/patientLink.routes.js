@@ -9,6 +9,7 @@ const patientLinkController = require('../controllers/patientLink.controller');
 const { authenticate } = require('../middleware/auth');
 const { authorize } = require('../middleware/rbac');
 const { validate, validateParams } = require('../middleware/validate');
+const { sensitiveLimiter } = require('../middleware/rateLimiter');
 const { ROLES } = require('../utils/constants');
 
 // --- Validation Schemas ---
@@ -46,6 +47,7 @@ router.post(
   '/resolve',
   authenticate,
   authorize(ROLES.HOSPITAL_ADMIN, ROLES.DOCTOR),
+  sensitiveLimiter,
   validate(resolveCodeSchema),
   patientLinkController.resolveCode
 );

@@ -24,13 +24,16 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, roles: ['patient', 'doctor', 'hospital', 'admin'] },
-  { label: 'Patients', path: '/patients', icon: Users, roles: ['doctor', 'hospital', 'admin'] },
-  { label: 'Reports', path: '/reports', icon: FileText, roles: ['patient', 'doctor', 'hospital', 'admin'] },
-  { label: 'Upload Report', path: '/reports/upload', icon: Upload, roles: ['doctor', 'hospital'] },
-  { label: 'Verification', path: '/verification', icon: ShieldCheck, roles: ['doctor', 'hospital', 'admin'] },
-  { label: 'Sharing', path: '/sharing', icon: Share2, roles: ['patient', 'doctor', 'hospital'] },
-  { label: 'Access Logs', path: '/access-logs', icon: ScrollText, roles: ['hospital', 'admin'] },
+  { label: 'Provider review', path: '/provider-review', icon: ShieldCheck, roles: ['admin'] },
+  { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, roles: ['patient', 'doctor', 'hospital_admin', 'admin'] },
+  { label: 'Patients', path: '/patients', icon: Users, roles: ['doctor', 'hospital_admin', 'admin'] },
+  { label: 'Reports', path: '/reports', icon: FileText, roles: ['patient', 'doctor', 'hospital_admin', 'admin'] },
+  { label: 'Upload Report', path: '/reports/upload', icon: Upload, roles: ['doctor', 'hospital_admin'] },
+  { label: 'Verification', path: '/verification', icon: ShieldCheck, roles: ['doctor', 'hospital_admin', 'admin'] },
+  { label: 'Sharing', path: '/sharing', icon: Share2, roles: ['patient'] },
+  { label: 'Patient linking', path: '/linking', icon: Users, roles: ['patient','doctor','hospital_admin'] },
+  { label: 'Open shared report', path: '/access-token', icon: Share2, roles: ['doctor'] },
+  { label: 'Access Logs', path: '/access-logs', icon: ScrollText, roles: ['doctor', 'hospital_admin', 'admin'] },
   { label: 'Activity', path: '/access-logs', icon: Activity, roles: ['patient'] },
 ]
 

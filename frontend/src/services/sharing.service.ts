@@ -49,7 +49,7 @@ export const sharingService = {
   },
 
   async getSharedFileUrl(token: string): Promise<string> {
-    const response = await apiClient.get<Blob>(`/sharing/${token}/file`, { responseType: 'blob' })
+    const response = await apiClient.post<Blob>('/sharing/file', { token }, { responseType: 'blob' })
     return URL.createObjectURL(response.data)
   },
 }

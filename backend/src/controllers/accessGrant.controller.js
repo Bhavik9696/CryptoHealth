@@ -12,7 +12,7 @@
  *   GET    /api/access-tokens/:token/report       — view full report metadata
  */
 const accessGrantService = require('../services/accessGrant.service');
-const reportService = require('../services/report.service');
+function safeGrant(grant) { const { access_token_hash, ...safe } = grant; return safe; }
 const { sendSuccess } = require('../utils/apiResponse');
 
 // ─── Patient Endpoints ────────────────────────────────────────────────────────
@@ -39,7 +39,7 @@ async function createGrant(req, res, next) {
       statusCode: 201,
       message: 'Access grant created. Save the token — it will not be shown again.',
       data: {
-        grant,
+        grant: safeGrant(grant),
         // The raw token is returned ONCE and never again
         accessToken: rawToken,
         warning: 'Store this token securely. It cannot be retrieved after this response.',
@@ -83,7 +83,7 @@ async function getGrant(req, res, next) {
 
     return sendSuccess(res, {
       message: 'Access grant retrieved',
-      data: grant,
+      data: safeGrant(grant),
     });
   } catch (error) {
     next(error);
@@ -104,7 +104,7 @@ async function revokeGrant(req, res, next) {
 
     return sendSuccess(res, {
       message: 'Access grant revoked successfully',
-      data: grant,
+      data: safeGrant(grant),
     });
   } catch (error) {
     next(error);
@@ -116,7 +116,7 @@ async function revokeGrant(req, res, next) {
 /**
  * POST /api/access-tokens/validate
  * Doctor submits a raw token to validate it and get report metadata.
- * The token's use_count is incremented on success.
+ * Preview does not consume a use; the file endpoint does.
  */
 async function validateToken(req, res, next) {
   try {
@@ -125,7 +125,7 @@ async function validateToken(req, res, next) {
     const result = await accessGrantService.validateToken(
       token,
       req.user.id,
-      req.ip
+      req.ip, { consume: false, actorRole: req.user.role }
     );
 
     return sendSuccess(res, {
@@ -149,14 +149,14 @@ async function getReportViaToken(req, res, next) {
     const result = await accessGrantService.validateToken(
       token,
       req.user.id,
-      req.ip
+      req.ip, { consume: false, actorRole: req.user.role }
     );
 
     // If download scope, include download instructions
     let downloadInfo = null;
     if (result.grant.scope === 'download') {
       downloadInfo = {
-        message: 'Download authorized. Use GET /api/reports/:id/file with your Bearer token.',
+        message: 'Download authorized. Use POST /api/sharing/file with the token in the JSON request body.',
         reportId: result.report.id,
       };
     }

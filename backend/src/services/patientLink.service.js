@@ -114,6 +114,7 @@ async function resolveCode({ code, hospitalId, doctorId = null }) {
       used_at: new Date().toISOString(),
     })
     .eq('id', link.id)
+    .gt('expires_at', new Date().toISOString())
     .eq('used', false) // Optimistic lock — prevents race conditions
     .select()
     .single();

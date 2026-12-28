@@ -31,6 +31,7 @@ async function getHospitalId(user) {
       .select('hospital_id')
       .eq('user_id', user.id)
       .eq('is_active', true)
+      .eq('is_verified', true)
       .maybeSingle();
     if (error || !data) throw new ForbiddenError('Active doctor membership not found');
     return data.hospital_id;

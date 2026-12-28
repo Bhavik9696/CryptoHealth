@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useAuth } from '@/context/AuthContext'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { reportService } from '@/services/report.service'
@@ -16,11 +17,12 @@ const STATUS_OPTIONS: { label: string; value: ReportStatus | 'ALL' }[] = [
   { label: 'Verified', value: 'VERIFIED' },
   { label: 'Pending', value: 'PENDING' },
   { label: 'Invalid', value: 'INVALID' },
-  { label: 'Revoked', value: 'REVOKED' },
 ]
 
 export default function Reports() {
   const navigate = useNavigate()
+  const {profile}=useAuth()
+  const canUpload=profile?.role==='doctor'||profile?.role==='hospital_admin'
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<ReportStatus | 'ALL'>('ALL')
   const [page, setPage] = useState(1)
@@ -46,13 +48,13 @@ export default function Reports() {
           <h2 className="text-slate-900 text-xl font-bold">Medical Reports</h2>
           <p className="text-slate-500 text-sm mt-0.5">{data?.total ?? 0} total reports</p>
         </div>
-        <button
+        {canUpload && <button
           onClick={() => navigate('/reports/upload')}
           className="flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-medium transition-colors shadow-sm"
         >
           <Upload className="w-4 h-4" />
           Upload Report
-        </button>
+        </button>}
       </div>
 
       {/* Filters */}
@@ -86,7 +88,7 @@ export default function Reports() {
           icon={FileText}
           title="No reports found"
           description={search || status !== 'ALL' ? 'No reports matched your filters.' : 'No medical reports have been uploaded yet.'}
-          action={{ label: 'Upload Report', onClick: () => navigate('/reports/upload') }}
+          action={canUpload ? { label: 'Upload Report', onClick: () => navigate('/reports/upload') } : undefined}
         />
       ) : (
         <>

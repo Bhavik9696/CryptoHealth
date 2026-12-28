@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const { supabaseAdmin } = require('../config/supabase');
 const { env } = require('../config/env');
 const { encryptBuffer, decryptBuffer } = require('../crypto/envelopeEncryption');
-const { signCanonicalPayload } = require('../crypto/signatures');
+const { signCanonicalPayload, hashPayload, verifySignature } = require('../crypto/signatures');
 const { isPatientLinkedToHospital } = require('./patientLink.service');
 const { createAuditLog } = require('./audit.service');
 const {
@@ -33,8 +33,7 @@ function decryptHospitalPrivateKey(value) {
       env.MASTER_ENCRYPTION_KEY
     ).toString('base64');
   } catch {
-    // Existing Phase 2 rows used raw base64. New rows are always encrypted.
-    return value;
+    throw new ForbiddenError('Issuer key cannot be decrypted; migrate legacy signing keys before use');
   }
 }
 
@@ -46,20 +45,24 @@ async function getHospitalForUploader(userId, role) {
       .eq('user_id', userId)
       .eq('is_active', true)
       .single();
-    return data;
+    return data?.hospitals?.is_verified ? data : null;
   }
+  if (role !== 'doctor') return null;
 
   const { data } = await supabaseAdmin
     .from('doctors')
     .select('hospital_id, hospitals(*)')
     .eq('user_id', userId)
+    .eq('is_active', true)
+    .eq('is_verified', true)
     .single();
-  return data;
+  return data?.hospitals?.is_verified ? data : null;
 }
 
 async function assertReportAccess(report, user) {
   if (!user) throw new ForbiddenError('Authentication required');
-  if (user.role === 'admin') return;
+  if (['DELETED', 'REVOKED'].includes(report.status)) throw new NotFoundError('Medical report not found');
+  if (user.role === 'admin') throw new ForbiddenError('Platform administrators cannot read medical content');
   if (user.role === 'patient' && report.patient_id === user.id) return;
 
   const hospital = await getHospitalForUploader(user.id, user.role);
@@ -85,6 +88,12 @@ async function uploadReport({ file, patientId, reportType, title, description, u
     throw new ForbiddenError('Patient is not linked to this hospital');
   }
 
+  const bytes = file.buffer;
+  const supported = (file.mimetype === 'application/pdf' && bytes.subarray(0, 5).toString() === '%PDF-') ||
+    (file.mimetype === 'image/png' && bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) ||
+    (file.mimetype === 'image/jpeg' && bytes.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'))) ||
+    (file.mimetype === 'image/webp' && bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP');
+  if (!supported) throw new BadRequestError('File content does not match a supported file type');
   const reportId = crypto.randomUUID();
   const fileHash = crypto.createHash('sha256').update(file.buffer).digest('hex');
   const encrypted = encryptBuffer(file.buffer, env.MASTER_ENCRYPTION_KEY);
@@ -158,10 +167,10 @@ async function uploadReport({ file, patientId, reportType, title, description, u
   return publicReport(report);
 }
 
-async function listReports({ user, patientId, hospitalId, page = 1, limit = 20 }) {
+async function listReports({ user, patientId, hospitalId, page = 1, limit = 20, status, search }) {
   let query = supabaseAdmin
     .from('medical_reports')
-    .select('id, patient_id, hospital_id, report_type, title, description, file_name, file_size, mime_type, signature, signed_payload_hash, status, uploaded_at, verified_at', { count: 'exact' });
+    .select('id, patient_id, hospital_id, report_type, title, description, file_name, file_size, mime_type, signature, signed_payload_hash, status, uploaded_at, verified_at', { count: 'exact' }).neq('status', 'DELETED').neq('status', 'REVOKED');
   if (user.role === 'patient') query = query.eq('patient_id', user.id);
   else if (user.role === 'hospital_admin' || user.role === 'doctor') {
     const hospital = await getHospitalForUploader(user.id, user.role);
@@ -173,6 +182,8 @@ async function listReports({ user, patientId, hospitalId, page = 1, limit = 20 }
     if (hospitalId) query = query.eq('hospital_id', hospitalId);
   } else throw new ForbiddenError('Role is not allowed to list reports');
 
+  if (status && ['PENDING','VERIFIED','INVALID'].includes(status)) query = query.eq('status', status);
+  if (typeof search === 'string' && search.trim()) query = query.ilike('file_name', '%' + search.trim().slice(0,100).replace(/[%_]/g,'\\$&') + '%');
   const offset = (page - 1) * limit;
   const { data, error, count } = await query.order('uploaded_at', { ascending: false }).range(offset, offset + limit - 1);
   if (error) throw new BadRequestError('Failed to fetch reports');
@@ -199,8 +210,19 @@ async function downloadReport(reportId, user, ipAddress) {
     throw new Error('Medical report integrity verification failed');
   }
   const actualHash = crypto.createHash('sha256').update(plaintext).digest('hex');
-  if (actualHash !== report.file_hash) throw new Error('Medical report hash verification failed');
-  await createAuditLog({ actorId: user.id, actorRole: user.role, action: AUDIT_ACTIONS.REPORT_DOWNLOADED, resourceType: 'medical_report', resourceId: reportId, result: AUDIT_RESULTS.SUCCESS, ipAddress });
+  const hospitalId = report.signing_hospital_id || report.hospital_id;
+  const { data: issuer } = await supabaseAdmin.from('hospitals').select('signing_public_key').eq('id', hospitalId).maybeSingle();
+  const payload = { report_id: report.id, patient_id: report.patient_id, hospital_id: hospitalId,
+    report_type: report.report_type, file_name: report.file_name, file_size: Number(report.file_size),
+    mime_type: report.mime_type, file_hash: report.file_hash };
+  const signatureValid = issuer?.signing_public_key && hashPayload(payload).toString('base64') === report.signed_payload_hash &&
+    verifySignature(report.signature, report.signed_payload_hash, issuer.signing_public_key);
+  if (actualHash !== report.file_hash || !signatureValid) {
+    await createAuditLog({ actorId: user.id, actorRole: user.role, action: AUDIT_ACTIONS.SIGNATURE_FAILED, resourceType: 'medical_report', resourceId: reportId, result: AUDIT_RESULTS.FAILURE, ipAddress });
+    throw new ForbiddenError('Report integrity or issuer signature verification failed');
+  }
+  const audited = await createAuditLog({ actorId: user.id, actorRole: user.role, action: AUDIT_ACTIONS.REPORT_DOWNLOADED, resourceType: 'medical_report', resourceId: reportId, result: AUDIT_RESULTS.SUCCESS, ipAddress });
+  if (!audited) throw new Error('Report access audit unavailable');
   return { report, plaintext };
 }
 
@@ -212,4 +234,4 @@ async function deleteReport(reportId, user, ipAddress) {
   await createAuditLog({ actorId: user.id, actorRole: user.role, action: AUDIT_ACTIONS.REPORT_DELETED, resourceType: 'medical_report', resourceId: reportId, result: AUDIT_RESULTS.SUCCESS, ipAddress });
 }
 
-module.exports = { uploadReport, listReports, getReport, downloadReport, deleteReport };
+module.exports = { publicReport, uploadReport, listReports, getReport, downloadReport, deleteReport };

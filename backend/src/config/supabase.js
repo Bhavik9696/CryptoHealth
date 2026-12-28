@@ -9,12 +9,14 @@ const publishableKey = env.SUPABASE_PUBLISHABLE_KEY || 'local-development-placeh
 const secretKey = env.SUPABASE_SECRET_KEY || 'local-development-placeholder-key';
 
 /** Client for user-scoped authentication operations. */
-const supabase = createClient(supabaseUrl, publishableKey);
+const options = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
+const createAuthClient = () => createClient(supabaseUrl, publishableKey, options);
+const supabase = createAuthClient();
 
 /**
  * Server-only administrative client. Its secret key bypasses RLS and must
  * never be sent to the browser or mobile application.
  */
-const supabaseAdmin = createClient(supabaseUrl, secretKey);
+const supabaseAdmin = createClient(supabaseUrl, secretKey, options);
 
-module.exports = { supabase, supabaseAdmin };
+module.exports = { supabase, supabaseAdmin, createAuthClient };

@@ -32,7 +32,8 @@ export default function ReportDetails() {
   const { mutate: verify, isPending: verifying } = useMutation({
     mutationFn: () => verificationService.verifyReport(reportId!),
     onSuccess: (result) => {
-      toast.success(result.signature_valid ? 'Report verified successfully!' : 'Verification failed — signature invalid')
+      if (result.signature_valid && result.hash_valid) toast.success('Report verified successfully!')
+      else toast.error('Verification failed — signature or integrity check failed')
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.REPORT(reportId!) })
     },
     onError: () => toast.error('Verification request failed'),

@@ -21,6 +21,7 @@ export interface CreateSharePayload {
   report_id: string;
   recipient_id?: string;
   duration_minutes: number;
+  max_uses?: number;
   can_view: boolean;
   can_download: boolean;
 }

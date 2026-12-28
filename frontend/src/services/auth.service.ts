@@ -17,17 +17,17 @@ export const authService = {
 
       // Store the access token returned by backend (Supabase JWT)
       if (session?.access_token) {
-        localStorage.setItem('crypto_health_token', session.access_token)
+        sessionStorage.setItem('crypto_health_token', session.access_token)
       }
 
       // Store user data (merged user+profile from backend)
       if (user) {
-        localStorage.setItem('crypto_health_user', JSON.stringify({
+        sessionStorage.setItem('crypto_health_user', JSON.stringify({
           id: user.id,
           email: user.email,
           created_at: user.created_at,
         }))
-        localStorage.setItem('crypto_health_profile', JSON.stringify(user))
+        sessionStorage.setItem('crypto_health_profile', JSON.stringify(user))
       }
 
       window.dispatchEvent(new Event('crypto_health_auth_change'))
@@ -57,16 +57,16 @@ export const authService = {
       const { user, session } = result.data
 
       if (session?.access_token) {
-        localStorage.setItem('crypto_health_token', session.access_token)
+        sessionStorage.setItem('crypto_health_token', session.access_token)
       }
 
       if (user) {
-        localStorage.setItem('crypto_health_user', JSON.stringify({
+        sessionStorage.setItem('crypto_health_user', JSON.stringify({
           id: user.id,
           email: user.email,
           created_at: user.created_at,
         }))
-        localStorage.setItem('crypto_health_profile', JSON.stringify(user))
+        sessionStorage.setItem('crypto_health_profile', JSON.stringify(user))
       }
 
       window.dispatchEvent(new Event('crypto_health_auth_change'))
@@ -78,11 +78,11 @@ export const authService = {
 
   async signOut() {
     // Save token before clearing for the logout API call
-    const token = localStorage.getItem('crypto_health_token')
+    const token = sessionStorage.getItem('crypto_health_token')
 
-    localStorage.removeItem('crypto_health_token')
-    localStorage.removeItem('crypto_health_user')
-    localStorage.removeItem('crypto_health_profile')
+    sessionStorage.removeItem('crypto_health_token')
+    sessionStorage.removeItem('crypto_health_user')
+    sessionStorage.removeItem('crypto_health_profile')
     window.dispatchEvent(new Event('crypto_health_auth_change'))
 
     if (token) {
@@ -103,7 +103,7 @@ export const authService = {
   },
 
   async updatePassword(newPassword: string, recoveryToken?: string) {
-    // Recovery JWTs are short-lived and passed in-memory, never stored in localStorage.
+    // Recovery JWTs are short-lived and passed in-memory, never stored in sessionStorage.
     const response = await apiClient.post('/auth/reset-password', {
       password: newPassword,
     }, recoveryToken ? { headers: { Authorization: `Bearer ${recoveryToken}` } } : undefined)

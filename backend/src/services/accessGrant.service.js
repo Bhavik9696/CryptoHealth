@@ -14,6 +14,7 @@
  *   - Expiry, use count, and revocation are checked atomically on every use
  *   - All access attempts are audit logged regardless of success or failure
  */
+const { requireProvider } = require('./providerAccess.service');
 const { supabaseAdmin } = require('../config/supabase');
 const { generateAccessToken, hashToken } = require('../crypto/tokenGenerator');
 const { createAuditLog } = require('./audit.service');
@@ -42,7 +43,7 @@ async function assertPatientOwnsReport(patientId, reportId) {
     .from('medical_reports')
     .select('id, patient_id, status')
     .eq('id', reportId)
-    .neq('status', 'DELETED')
+    .neq('status', 'DELETED').neq('status', 'REVOKED')
     .single();
 
   if (!report) {
@@ -93,6 +94,8 @@ async function createGrant({
     throw new BadRequestError('expiresInHours must be between 1 and 168 (7 days)');
   }
 
+  if (recipientId) await requireProvider({id:recipientId, role:'doctor'});
+  if (maxUses != null && (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 100)) throw new BadRequestError('maxUses must be between 1 and 100');
   // Generate a cryptographically random token and hash it for storage
   const rawToken = generateAccessToken(ACCESS_TOKEN_LENGTH);
   const tokenHash = hashToken(rawToken);
@@ -297,6 +300,7 @@ async function validateToken(rawToken, doctorUserId, ipAddress, { consume = true
       actorRole,
       action: AUDIT_ACTIONS.ACCESS_TOKEN_VALIDATED,
       resourceType: 'access_grant',
+      resourceId: grant?.id || null,
       result: AUDIT_RESULTS.DENIED,
       metadata: { reason },
       ipAddress,
@@ -304,7 +308,10 @@ async function validateToken(rawToken, doctorUserId, ipAddress, { consume = true
     throw new ForbiddenError(`Access denied: ${reason}`);
   };
 
-  if (!grant) return denyAndAudit('Invalid token');
+  try { await requireProvider({id: doctorUserId, role: actorRole}); }
+  catch { return denyAndAudit('Active verified provider membership required'); }
+  if (!grant || !grant.medical_reports || ['DELETED','REVOKED','INVALID'].includes(grant.medical_reports.status)) return denyAndAudit('Invalid or unavailable report');
+  if (actorRole !== grant.recipient_role) return denyAndAudit('Token is restricted to another role');
   if (grant.recipient_id && grant.recipient_id !== doctorUserId) return denyAndAudit('Token is restricted to another recipient');
   if (grant.status === ACCESS_GRANT_STATUS.REVOKED) return denyAndAudit('Token has been revoked by the patient');
   if (grant.status === ACCESS_GRANT_STATUS.USED) return denyAndAudit('Token has already been fully used');
@@ -335,6 +342,7 @@ async function validateToken(rawToken, doctorUserId, ipAddress, { consume = true
       .eq('id', grant.id)
       .eq('status', ACCESS_GRANT_STATUS.ACTIVE)
       .eq('use_count', grant.use_count)
+      .gt('expires_at', new Date().toISOString())
       .select('id')
       .maybeSingle();
     // Optimistic concurrency control prevents two simultaneous requests from

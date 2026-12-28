@@ -41,9 +41,9 @@ export default function ResetPassword() {
     try {
       await authService.updatePassword(values.password, recoveryToken || undefined)
       setDone(true)
-      localStorage.removeItem('crypto_health_token')
-      localStorage.removeItem('crypto_health_user')
-      localStorage.removeItem('crypto_health_profile')
+      sessionStorage.removeItem('crypto_health_token')
+      sessionStorage.removeItem('crypto_health_user')
+      sessionStorage.removeItem('crypto_health_profile')
       window.dispatchEvent(new Event('crypto_health_auth_change'))
       setTimeout(() => navigate('/login'), 2000)
     } catch (err: unknown) {

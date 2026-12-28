@@ -62,13 +62,14 @@ async function createHospital({ name, registrationNumber, address, city, state, 
   }
 
   // Auto-add the creator as hospital admin staff
-  await supabaseAdmin.from('hospital_staff').insert({
+  const { error: staffError } = await supabaseAdmin.from('hospital_staff').insert({
     user_id: createdBy,
     hospital_id: hospital.id,
     role: 'admin',
     is_active: true,
   });
 
+  if (staffError) throw new BadRequestError('Hospital created but membership setup failed; contact administrator');
   // Return hospital without the private key
   const { signing_private_key_encrypted, ...safeHospital } = hospital;
   return safeHospital;
