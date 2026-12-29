@@ -1,0 +1,43 @@
+name: CryptoHealth Mongo Android staging APK
+on:
+  push:
+    branches: [mongo-web-staging]
+    paths:
+      - '.github/workflows/android-mongo-staging-apk.yml'
+      - 'mobile_app/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/mongo-web-staging'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.4'
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+      - name: Build separate debug APK (synthetic staging only)
+        env:
+          CRYPTOHEALTH_MONGO_STAGING: '1'
+        run: flutter build apk --debug --dart-define=MONGO_STAGING=true
+      - name: Verify isolated application ID
+        run: |
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)"
+          "$AAPT" dump badging build/app/outputs/flutter-apk/app-debug.apk | grep -F "package: name='me.raibhavik.cryptohealth.mongo.staging'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CryptoHealth-Mongo-Android-synthetic-staging-APK
+          path: mobile_app/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 7

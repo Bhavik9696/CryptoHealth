@@ -19,21 +19,34 @@ class ApiException implements Exception {
 class CryptoApi {
   final http.Client _http;
   final String base;
+  final bool mongoStaging;
+  final String webBase;
+  static const mongoApiUrl = 'https://cryptohealth-mongo-web-api.onrender.com';
+  static const mongoWebUrl = 'https://cryptohealth-mongo-web.vercel.app';
+  static const mongoEnabled = bool.fromEnvironment('MONGO_STAGING');
   String? _token;
   Json? patient;
-  CryptoApi({http.Client? client, String? baseUrl})
+  CryptoApi({
+    http.Client? client,
+    String? baseUrl,
+    bool mongoStaging = mongoEnabled,
+  })
     : _http = client ?? http.Client(),
+      mongoStaging = mongoStaging,
+      webBase = mongoStaging
+          ? mongoWebUrl
+          : const String.fromEnvironment('WEB_URL'),
       base =
           (baseUrl ??
-                  const String.fromEnvironment(
+                  (mongoStaging ? mongoApiUrl : const String.fromEnvironment(
                     'API_URL',
                     defaultValue: 'http://10.0.2.2:5000',
-                  ))
+                  )))
               .replaceFirst(RegExp(r'/$'), '');
 
   Uri _url(String path) {
     final uri = Uri.parse('$base/api$path');
-    if (kReleaseMode && uri.scheme != 'https') {
+    if ((kReleaseMode || mongoStaging) && uri.scheme != 'https') {
       throw const ApiException('Release builds require an HTTPS API_URL.', 0);
     }
     return uri;
@@ -49,9 +62,12 @@ class CryptoApi {
     Json? body,
   }) async {
     final request = http.Request(method, _url(path))..headers.addAll(_headers);
+    if (mongoStaging) request.followRedirects = false;
     if (body != null) request.body = jsonEncode(body);
     final response = await http.Response.fromStream(
-      await _http.send(request).timeout(const Duration(seconds: 20)),
+      await _http.send(request).timeout(
+        Duration(seconds: mongoStaging ? 75 : 20),
+      ),
     ).timeout(const Duration(seconds: 45));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       if (response.statusCode == 401) {
@@ -76,6 +92,9 @@ class CryptoApi {
     jsonDecode((await _send(path, method: method, body: body)).body) as Map,
   );
   Future<void> login(String email, String password) async {
+    if (mongoStaging) {
+      throw const ApiException('Use email verification codes.', 400);
+    }
     final data =
         (await request(
               '/auth/login',
@@ -83,22 +102,70 @@ class CryptoApi {
               body: {'email': email, 'password': password},
             ))['data']
             as Map;
+    await _acceptSession(data);
+  }
+
+  Future<String> requestEmailCode(
+    String email, {
+    required bool register,
+    String? name,
+    required bool syntheticOnly,
+  }) async {
+    if (!mongoStaging || !syntheticOnly) {
+      throw const ApiException('Acknowledge synthetic-only use.', 400);
+    }
+    final result = await request('/auth/email/request', method: 'POST', body: {
+      'email': email,
+      'mode': register ? 'register' : 'login',
+      if (register) 'role': 'patient',
+      if (register) 'fullName': name,
+      if (register) 'acceptTerms': true,
+    });
+    final challenge = result['data']?['challenge_id'];
+    if (challenge is! String || challenge.isEmpty) {
+      throw const ApiException('Email challenge unavailable.', 503);
+    }
+    return challenge;
+  }
+
+  Future<void> verifyEmailCode(String challenge, String code) async {
+    if (!mongoStaging || !RegExp(r'^\d{6}$').hasMatch(code)) {
+      throw const ApiException('Enter a six-digit code.', 400);
+    }
+    final result = await request('/auth/email/verify', method: 'POST', body: {
+      'challenge_id': challenge,
+      'code': code,
+    });
+    await _acceptSession(result['data'] as Map);
+  }
+
+  Future<void> _acceptSession(Map data) async {
     final user = Map<String, dynamic>.from(data['user'] as Map);
+    final session = data['session'] as Map?;
+    final token = session?['access_token'] as String?;
     if (user['role'] != 'patient') {
+      if (mongoStaging && token != null && token.isNotEmpty) {
+        _token = token;
+        try {
+          await logout();
+        } catch (_) {
+          // Never retain a provider session in the patient app.
+        }
+      }
       throw const ApiException(
         'Use the web portal for provider accounts.',
         403,
       );
     }
-    final session = data['session'] as Map?;
-    _token = session?['access_token'] as String?;
-    if (_token == null) {
+    _token = token;
+    if (_token == null || _token!.isEmpty) {
       throw const ApiException('Sign-in did not return a session.', 401);
     }
     patient = user;
   }
 
   Future<void> register(String email, String password, String name) async {
+    if (mongoStaging) throw const ApiException('Use email verification codes.', 400);
     await request(
       '/auth/register',
       method: 'POST',
@@ -112,6 +179,7 @@ class CryptoApi {
   }
 
   Future<void> reset(String email) async {
+    if (mongoStaging) throw const ApiException('No password to reset.', 400);
     await request(
       '/auth/forgot-password',
       method: 'POST',
@@ -177,6 +245,15 @@ class CryptoApi {
       ...?patient,
       ...Map<String, dynamic>.from(result['data'] as Map),
     };
+  }
+
+  String shareUrl(String token) {
+    if (mongoStaging && !RegExp(r'^[a-fA-F0-9]{96}$').hasMatch(token)) {
+      throw const ApiException('Invalid sharing token.', 503);
+    }
+    return webBase.isEmpty
+        ? token
+        : '${webBase.replaceFirst(RegExp(r'/$'), '')}/shared#$token';
   }
 
   void dispose() => _http.close();

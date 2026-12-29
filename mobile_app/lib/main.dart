@@ -6,6 +6,7 @@ import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import 'services/api.dart';
+import 'mongo_login.dart';
 
 void main() => runApp(const CryptoHealthApp());
 
@@ -27,14 +28,16 @@ class _CryptoHealthAppState extends State<CryptoHealthApp> {
   void changed() => setState(() {});
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'CryptoHealth',
+    title: api.mongoStaging ? 'CryptoHealth Mongo Staging' : 'CryptoHealth',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff0f766e)),
     ),
     home: api.patient == null
-        ? LoginPage(api: api, onLogin: changed)
+        ? (api.mongoStaging
+              ? MongoLoginPage(api: api, onLogin: changed)
+              : LoginPage(api: api, onLogin: changed))
         : PatientHome(api: api, onLogout: changed),
   );
 }
@@ -342,10 +345,7 @@ class _PatientHomeState extends State<PatientHome> {
       recipientId,
     );
     final token = '${grant['access_token']}';
-    const web = String.fromEnvironment('WEB_URL', defaultValue: '');
-    final value = web.isEmpty
-        ? token
-        : '${web.replaceFirst(RegExp(r'/$'), '')}/shared#$token';
+    final value = api.shareUrl(token);
     if (!mounted) return;
     await showDialog<void>(
       context: context,
@@ -454,6 +454,11 @@ class _PatientHomeState extends State<PatientHome> {
   });
   List<Widget> content() => switch (tab) {
     0 => [
+      if (api.mongoStaging)
+        const Card(child: Padding(
+          padding: EdgeInsets.all(12),
+          child: Text('Mongo staging: synthetic records only. Never upload or share real patient data.'),
+        )),
       Text(
         'Welcome, ${api.patient?['full_name'] ?? 'Patient'}',
         style: Theme.of(context).textTheme.headlineSmall,
@@ -560,7 +565,7 @@ class _PatientHomeState extends State<PatientHome> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('CryptoHealth'),
+      title: Text(api.mongoStaging ? 'CryptoHealth · Test only' : 'CryptoHealth'),
       actions: [
         IconButton(
           tooltip: 'Refresh',
