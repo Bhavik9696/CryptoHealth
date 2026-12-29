@@ -13,23 +13,32 @@ async function boundedJson(response){
  const reader=response.body.getReader();let bytes=0;const chunks=[];
  try{for(;;){const r=await reader.read();if(r.done)break;bytes+=r.value.byteLength;if(bytes>MAX_RESPONSE_BYTES){await reader.cancel();throw Error('Provider response too large');}chunks.push(Buffer.from(r.value));}return JSON.parse(Buffer.concat(chunks).toString('utf8'));}finally{reader.releaseLock();}
 }
+function mailError(kind,{status,code,smtpStatus}={}){
+ const error=Error('Email service unavailable');
+ error.diagnosticKind=kind;
+ if(Number.isInteger(status))error.providerStatus=status;
+ if(typeof code==='string')error.code=code;
+ if(Number.isInteger(smtpStatus))error.smtpStatus=smtpStatus;
+ return error;
+}
 function createBrevoMailer(c,fetchImpl){
  const from=normalizeEmail(c.mailFrom);
  if(typeof c.brevoApiKey!=='string'||!c.brevoApiKey)throw Error('Mail transport not configured');
  // Fixed provider hosts, no redirects, no retries; an ambiguous response must not
  // result in a second delivery. Never include provider bodies or secrets in errors.
  async function request(url,method,body,expected){
+  let response;
   try{
-   const response=await fetchImpl(url,{method,headers:{'api-key':c.brevoApiKey,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(REQUEST_TIMEOUT_MS)});
-   if(response.status!==expected){await response.body?.cancel();throw Error('Unexpected provider response');}
-   return await boundedJson(response);
-  }catch{throw Error('Brevo email service unavailable');}
+   response=await fetchImpl(url,{method,headers:{'api-key':c.brevoApiKey,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(REQUEST_TIMEOUT_MS)});
+  }catch(error){throw mailError(error?.name==='TimeoutError'||error?.name==='AbortError'?'provider-timeout':'provider-network');}
+  if(response.status!==expected){try{await response.body?.cancel();}catch{}throw mailError('provider-http',{status:response.status});}
+  try{return await boundedJson(response);}catch(error){throw mailError(error?.name==='TimeoutError'||error?.name==='AbortError'?'provider-timeout':'provider-response');}
  }
  return {
   async verify(){
    const domain=from.split('@')[1];
    const result=await request(`${SENDERS_URL}?domain=${encodeURIComponent(domain)}`,'GET',null,200);
-   if(!Array.isArray(result?.senders)||!result.senders.some(s=>s?.active===true&&typeof s.email==='string'&&s.email.toLowerCase()===from))throw Error('Brevo configured sender is not active');
+   if(!Array.isArray(result?.senders)||!result.senders.some(s=>s?.active===true&&typeof s.email==='string'&&s.email.toLowerCase()===from))throw mailError('sender-inactive');
    return true;
   },
   async sendCode(to,code){
@@ -45,6 +54,6 @@ function createMailer(c,{fetchImpl=globalThis.fetch,createTransport=nodemailer.c
  if(mode==='brevo-api')return createBrevoMailer(c,fetchImpl);
  if(mode!=='smtp')throw Error('Unsupported mail transport');
  const t=createTransport({host:c.smtpHost,port:c.smtpPort,secure:c.smtpPort===465,requireTLS:c.smtpPort===587,auth:{user:c.smtpUser,pass:c.smtpPassword},tls:{minVersion:'TLSv1.2',rejectUnauthorized:true},connectionTimeout:8000,greetingTimeout:8000,socketTimeout:10000,disableFileAccess:true,disableUrlAccess:true,logger:false,debug:false});
- return {async verify(){try{return await t.verify();}catch{throw Error('SMTP service unavailable');}},async sendCode(to,code){try{const r=await t.sendMail({from:{name:SENDER_NAME,address:c.smtpFrom},to:normalizeEmail(to),subject:SUBJECT,text:text(code)});if(!r.accepted?.length||r.rejected?.length)throw Error('SMTP recipient unavailable');}catch{throw Error('SMTP email delivery unavailable');}},close:()=>t.close()};
+ return {async verify(){try{return await t.verify();}catch(error){throw mailError('smtp-verification',{code:error?.code,smtpStatus:error?.responseCode});}},async sendCode(to,code){try{const r=await t.sendMail({from:{name:SENDER_NAME,address:c.smtpFrom},to:normalizeEmail(to),subject:SUBJECT,text:text(code)});if(!r.accepted?.length||r.rejected?.length)throw Error('SMTP recipient unavailable');}catch{throw Error('SMTP email delivery unavailable');}},close:()=>t.close()};
 }
 module.exports={createMailer};
