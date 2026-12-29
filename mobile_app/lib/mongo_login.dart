@@ -1,3 +1,5 @@
+// Match the existing Flutter 3.x Material API for this staging variant.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
